@@ -860,8 +860,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"scanners": discover_scanners()})
         except OSError as e:
             if IS_MAC and e.errno in (65, 1):
+                who = APP_NAME if FROZEN else "Python"
                 msg = ("macOS blokkeert het lokale netwerk voor deze app. Zet in Systeeminstellingen > "
-                       "Privacy en beveiliging > Lokaal netwerk de schakelaar bij Python aan.")
+                       f"Privacy en beveiliging > Lokaal netwerk de schakelaar bij {who} aan.")
             else:
                 msg = f"Zoeken op het netwerk lukt niet ({e.strerror or e})."
             self.send_json({"error": msg}, 502)

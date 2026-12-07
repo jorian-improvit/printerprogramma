@@ -12,6 +12,17 @@ Het programma praat via het netwerk met de printer (eSCL/AirScan), dus je hebt g
 
 Zet het bestand bijvoorbeeld in een eigen map en maak er een snelkoppeling van op je bureaublad of in het startmenu.
 
+## Downloaden voor Mac
+
+Voor Macs met Apple Silicon (M1 of nieuwer).
+
+1. Ga naar [Releases](../../releases/latest) en download **Bonnetjes-scannen-mac.zip**.
+2. Pak de zip uit en sleep **Bonnetjes scannen** naar je map Programma's.
+3. De app is niet door Apple ondertekend. De eerste keer meldt macOS daarom dat de app niet geopend kan worden. Klik op **Gereed**, ga naar **Systeeminstellingen › Privacy en beveiliging**, scroll naar beneden en klik bij Bonnetjes scannen op **Open toch**. Daarna opent de app gewoon met een dubbelklik.
+4. Vraagt macOS of de app apparaten op je lokale netwerk mag zoeken, klik dan op **Sta toe**. Anders kan de app de printer niet vinden. Heb je het per ongeluk geweigerd, zet het dan aan bij **Systeeminstellingen › Privacy en beveiliging › Lokaal netwerk**.
+
+Je instellingen staan in `~/Library/Application Support/Bonnetjes scannen/config.json`.
+
 ## Gebruik
 
 - **Instellingen** (rechtsboven): kies de standaardprinter of vul het IP-adres zelf in, en kies hoe de datum standaard in de bestandsnaam komt: `2026-12-05`, `20261205` of `261205`. Staat er maar één printer op het netwerk, dan wordt die automatisch gekozen.
