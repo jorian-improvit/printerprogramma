@@ -48,7 +48,9 @@ def data_dir():
 
 
 CONFIG_PATH = os.path.join(data_dir(), "config.json")
-DEFAULT_CONFIG = {"scanner_url": "", "scanner_name": "", "destinations": [], "resolution": 300}
+DATE_FORMATS = {"jjjj-mm-dd": "%Y-%m-%d", "jjjjmmdd": "%Y%m%d", "jjmmdd": "%y%m%d"}
+DEFAULT_CONFIG = {"scanner_url": "", "scanner_name": "", "destinations": [], "resolution": 300,
+                  "date_format": "jjjj-mm-dd"}
 
 # Stop vanzelf als de pagina een tijd dicht is (er is geen venster om af te sluiten).
 IDLE_EXIT_SECONDS = 180
@@ -229,28 +231,64 @@ def scanner_status(base):
         return {"online": False, "state": "Offline", "adf_loaded": False}
 
 
-def ensure_scanner(cfg):
-    """Geeft een werkend scanneradres terug. Reageert het opgeslagen adres niet (bijvoorbeeld
-    omdat de printer een ander IP-adres kreeg), dan wordt dezelfde printer opnieuw gezocht.
-    Is er nog niets gekozen en staat er precies één printer op het netwerk, dan wordt die gekozen."""
-    base = cfg.get("scanner_url")
+def ensure_scanner(cfg, dest_index=None):
+    """Geeft een werkend scanneradres terug voor een map (eigen printer) of de standaardprinter.
+    Reageert het opgeslagen adres niet (bijvoorbeeld omdat de printer een ander IP-adres kreeg),
+    dan wordt dezelfde printer opnieuw gezocht en het nieuwe adres bewaard. Is er nog niets
+    gekozen en staat er precies één printer op het netwerk, dan wordt die de standaardprinter."""
+    dest = cfg["destinations"][dest_index] if dest_index is not None else {}
+    own = bool(dest.get("printer_url"))
+    base = dest.get("printer_url") if own else cfg.get("scanner_url")
+    name = dest.get("printer_name") if own else cfg.get("scanner_name")
     if base and scanner_status(base)["online"]:
         return base
     found = discover_scanners()
-    name = cfg.get("scanner_name")
     pick = next((f for f in found if f["name"] == name), None)
-    if pick is None and not base and len(found) == 1:
+    if pick is None and not base and not own and len(found) == 1:
         pick = found[0]
-    if pick:
-        with state_lock:
-            c = load_config()
+    if not pick:
+        return base
+    with state_lock:
+        c = load_config()
+        if own:
+            d = c["destinations"][dest_index]
+            d["printer_url"], d["printer_name"] = pick["url"], pick["name"]
+        else:
             c["scanner_url"], c["scanner_name"] = pick["url"], pick["name"]
-            save_config(c)
-        return pick["url"]
-    return base
+        save_config(c)
+    return pick["url"]
 
 
-def max_area(base, source):
+def clean_destination(body):
+    """Leest de velden van een map uit een verzoek. Geeft (map, foutmelding) terug."""
+    name = (body.get("name") or "").strip()
+    path = os.path.expanduser((body.get("path") or "").strip())
+    if not name or not path:
+        return None, "Geef een naam en een map op."
+    if not os.path.isdir(path):
+        return None, "Die map bestaat niet."
+    d = {"name": name[:60], "path": path}
+    fmt = body.get("date_format") or ""
+    if fmt in DATE_FORMATS or fmt == "geen":
+        d["date_format"] = fmt  # leeg = standaard uit Instellingen
+    url = (body.get("printer_url") or "").strip()
+    if url:
+        d["printer_url"] = url
+        d["printer_name"] = (body.get("printer_name") or "").strip()
+    return d, None
+
+
+def feeder_detects_edge(base):
+    try:
+        with http("GET", base + "/eSCL/ScannerCapabilities", timeout=10) as r:
+            xml = r.read().decode("utf-8", "replace")
+        m = re.search(r"<scan:Adf>(.*?)</scan:Adf>", xml, re.S)
+        return bool(m and "BottomEdge" in m.group(1))
+    except Exception:
+        return False
+
+
+def max_area(base, source, full_length=False):
     """Max breedte/hoogte (in 1/300 inch) voor de gekozen invoer."""
     try:
         with http("GET", base + "/eSCL/ScannerCapabilities", timeout=10) as r:
@@ -260,25 +298,26 @@ def max_area(base, source):
         part = m.group(1) if m else xml
         w = int(re.search(r"<scan:MaxWidth>(\d+)", part).group(1))
         h = int(re.search(r"<scan:MaxHeight>(\d+)", part).group(1))
-        if source == "Feeder":
+        if source == "Feeder" and not full_length:
             h = min(h, 3508)  # A4-lengte; langer geeft lege pagina's
         return w, h
     except Exception:
         return 2480, 3508  # A4
 
 
-def scan_images(base, source, color, resolution):
-    """Start een scanjob en geeft een lijst met JPEG-bytes terug (één per pagina)."""
-    w, h = max_area(base, source)
-    color_mode = {"kleur": "RGB24", "grijs": "Grayscale8"}.get(color, "Grayscale8")
-    body = f"""<?xml version="1.0" encoding="UTF-8"?>
+def scan_settings(source, color_mode, resolution, fmt, region, bottom_edge=False):
+    x, y, w, h = region
+    # Bij de invoer kan de printer zelf de onderrand van het papier zoeken (zoals HP Smart doet).
+    edge = ("\n  <scan:EdgeAutoDetection><scan:SupportedEdge>BottomEdge</scan:SupportedEdge>"
+            "</scan:EdgeAutoDetection>") if bottom_edge else ""
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
 <scan:ScanSettings xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03" xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm">
   <pwg:Version>2.6</pwg:Version>
   <pwg:ScanRegions>
     <pwg:ScanRegion>
       <pwg:ContentRegionUnits>escl:ThreeHundredthsOfInches</pwg:ContentRegionUnits>
-      <pwg:XOffset>0</pwg:XOffset>
-      <pwg:YOffset>0</pwg:YOffset>
+      <pwg:XOffset>{x}</pwg:XOffset>
+      <pwg:YOffset>{y}</pwg:YOffset>
       <pwg:Width>{w}</pwg:Width>
       <pwg:Height>{h}</pwg:Height>
     </pwg:ScanRegion>
@@ -288,10 +327,13 @@ def scan_images(base, source, color, resolution):
   <pwg:ContentType>Text</pwg:ContentType>
   <scan:XResolution>{resolution}</scan:XResolution>
   <scan:YResolution>{resolution}</scan:YResolution>
-  <pwg:DocumentFormat>image/jpeg</pwg:DocumentFormat>
-  <scan:DocumentFormatExt>image/jpeg</scan:DocumentFormatExt>
+  <pwg:DocumentFormat>{fmt}</pwg:DocumentFormat>
+  <scan:DocumentFormatExt>{fmt}</scan:DocumentFormatExt>{edge}
 </scan:ScanSettings>""".encode("utf-8")
 
+
+def run_job(base, body, source):
+    """Voert één scanjob uit en geeft de opgehaalde documenten (bytes) terug."""
     location = None
     for _ in range(15):  # ~30 s: na een scan is de printer even bezig
         try:
@@ -316,7 +358,7 @@ def scan_images(base, source, color, resolution):
     # De printer noemt zijn eigen .local-naam; die werkt niet op elke pc, dus ons adres gebruiken.
     job = base + urllib.parse.urlparse(location).path.rstrip("/")
 
-    pages = []
+    docs = []
     while True:
         data = None
         for _ in range(60):  # max ~2 minuten wachten per pagina
@@ -326,7 +368,7 @@ def scan_images(base, source, color, resolution):
                 break
             except urllib.error.HTTPError as e:
                 if e.code == 404:  # geen pagina's meer
-                    return pages
+                    return docs
                 if e.code == 503:  # nog bezig
                     time.sleep(2)
                     continue
@@ -335,9 +377,109 @@ def scan_images(base, source, color, resolution):
                 time.sleep(2)
         if data is None:
             raise ScanError("De scan duurde te lang.")
-        pages.append(data)
+        docs.append(data)
         if source == "Platen":
-            return pages
+            return docs
+
+
+def read_gray_tiff(data):
+    """Leest een ongecomprimeerde 8-bits grijze TIFF. Geeft (breedte, hoogte, pixels) terug."""
+    end = "<" if data[:2] == b"II" else ">"
+    ifd = struct.unpack(end + "I", data[4:8])[0]
+    count = struct.unpack(end + "H", data[ifd:ifd + 2])[0]
+    tags = {}
+    for k in range(count):
+        e = ifd + 2 + k * 12
+        tag, typ, n = struct.unpack(end + "HHI", data[e:e + 8])
+        size = {3: 2, 4: 4}.get(typ, 1)
+        if typ not in (3, 4):
+            continue
+        fmt = end + ("H" if typ == 3 else "I") * n
+        if size * n <= 4:
+            vals = struct.unpack(fmt, data[e + 8:e + 8 + size * n])
+        else:
+            off = struct.unpack(end + "I", data[e + 8:e + 12])[0]
+            vals = struct.unpack(fmt, data[off:off + size * n])
+        tags[tag] = vals
+    w, h = tags[256][0], tags[257][0]
+    if tags.get(259, (1,))[0] != 1 or tags.get(258, (8,))[0] != 8 or tags.get(277, (1,))[0] != 1:
+        raise ValueError("Niet-ondersteunde TIFF")
+    pixels = b"".join(data[o:o + c] for o, c in zip(tags[273], tags[279]))
+    if tags.get(262, (1,))[0] == 0:  # WhiteIsZero: omdraaien
+        pixels = bytes(255 - p for p in pixels)
+    return w, h, pixels
+
+
+def content_box(w, h, pixels, dark=170, edge=6):
+    """Zoekt het gebied met inhoud (tekst/print) op een lichte achtergrond.
+    Geeft (x0, y0, x1, y1) in pixels terug, of None als er niets op de glasplaat ligt."""
+    rows, cols = [0] * h, [0] * w
+    for y in range(edge, h - edge):
+        line = pixels[y * w:(y + 1) * w]
+        for x in range(edge, w - edge):
+            if line[x] < dark:
+                rows[y] += 1
+                cols[x] += 1
+
+    def span(counts):
+        # Losse stofjes negeren: alleen reeksen van minstens 2 rijen/kolommen met inhoud tellen.
+        hits = [i for i, c in enumerate(counts) if c >= 2]
+        hit_set = set(hits)
+        keep = [i for i in hits if (i - 1 in hit_set or i + 1 in hit_set)]
+        return (keep[0], keep[-1]) if keep else None
+
+    ys, xs = span(rows), span(cols)
+    if not ys or not xs:
+        return None
+    return xs[0], ys[0], xs[1], ys[1]
+
+
+def find_receipt_region(base, max_w, max_h):
+    """Grove voorscan (75 dpi) om te zien waar de bon op de glasplaat ligt.
+    Geeft een scangebied in 1/300 inch terug, of None (dan de hele pagina)."""
+    pre_dpi = 75
+    body = scan_settings("Platen", "Grayscale8", pre_dpi, "image/tiff", (0, 0, max_w, max_h))
+    docs = run_job(base, body, "Platen")
+    if not docs:
+        return None
+    try:
+        w, h, pixels = read_gray_tiff(docs[0])
+    except Exception:
+        return None
+    box = content_box(w, h, pixels)
+    if not box:
+        return None
+    scale = 300 // pre_dpi
+    margin = 48  # 4 mm rand rondom de inhoud
+    x0 = max(0, box[0] * scale - margin)
+    y0 = max(0, box[1] * scale - margin)
+    x1 = min(max_w, (box[2] + 1) * scale + margin)
+    y1 = min(max_h, (box[3] + 1) * scale + margin)
+    if (x1 - x0) * (y1 - y0) > 0.9 * max_w * max_h:
+        return None  # vult toch bijna de hele glasplaat
+    return x0, y0, x1 - x0, y1 - y0
+
+
+def scan_images(base, source, color, resolution, crop=False):
+    """Scant en geeft een lijst met JPEG-bytes terug (één per pagina).
+    Met crop=True (alleen glasplaat) wordt alleen het deel met de bon gescand."""
+    color_mode = {"kleur": "RGB24", "grijs": "Grayscale8"}.get(color, "Grayscale8")
+    if crop and source == "Feeder" and feeder_detects_edge(base):
+        # Volle lengte vragen; de printer stopt zelf bij de onderrand van de bon.
+        w, h = max_area(base, source, full_length=True)
+        body = scan_settings(source, color_mode, resolution, "image/jpeg", (0, 0, w, h), bottom_edge=True)
+        try:
+            return run_job(base, body, source)
+        except ScanError as e:
+            if "invoer" in str(e):  # lege invoer: niet opnieuw proberen
+                raise
+            # Printer accepteert de instelling niet: gewoon op A4-lengte scannen.
+    w, h = max_area(base, source)
+    region = (0, 0, w, h)
+    if crop and source == "Platen":
+        region = find_receipt_region(base, w, h) or region
+    body = scan_settings(source, color_mode, resolution, "image/jpeg", region)
+    return run_job(base, body, source)
 
 
 # ---------------------------------------------------------------- PDF maken
@@ -510,12 +652,20 @@ class Handler(BaseHTTPRequestHandler):
             cfg = load_config()
             self.send_json({"destinations": cfg["destinations"], "scanner_url": cfg["scanner_url"],
                             "scanner_name": cfg["scanner_name"], "last": last_scan["path"],
+                            "date_format": cfg["date_format"],
                             "platform": "windows" if IS_WINDOWS else ("mac" if IS_MAC else "linux")})
         elif path == "/api/status":
             cfg = load_config()
-            st = scanner_status(cfg["scanner_url"])
-            st["name"] = cfg["scanner_name"]
-            st["url"] = cfg["scanner_url"]
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            url, name = cfg["scanner_url"], cfg["scanner_name"]
+            try:
+                d = cfg["destinations"][int(q.get("dest", [""])[0])]
+                if d.get("printer_url"):
+                    url, name = d["printer_url"], d.get("printer_name") or d["printer_url"]
+            except (ValueError, IndexError):
+                pass
+            st = scanner_status(url)
+            st["name"], st["url"] = name, url
             self.send_json(st)
         elif path == "/api/last.pdf":
             p = last_scan["path"]
@@ -542,11 +692,13 @@ class Handler(BaseHTTPRequestHandler):
             "/api/move": self.api_move,
             "/api/destinations/add": self.api_add,
             "/api/destinations/delete": self.api_delete,
+            "/api/destinations/update": self.api_update,
             "/api/destinations/reorder": self.api_reorder,
             "/api/pick-folder": self.api_pick_folder,
             "/api/open": self.api_open,
             "/api/scanners": self.api_scanners,
             "/api/scanner": self.api_set_scanner,
+            "/api/settings": self.api_settings,
         }.get(self.path)
         if not route:
             self.send_error(404)
@@ -570,16 +722,22 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": f"De map bestaat niet (meer): {folder}"}, 400)
             return
         source = "Feeder" if body.get("source") == "invoer" else "Platen"
+        date_format = dest.get("date_format") or cfg.get("date_format")
+        label = safe_label(body.get("label"))
+        if date_format == "geen" and not label:
+            self.send_json({"error": "Vul een titel in. Deze map zet geen datum in de bestandsnaam."}, 400)
+            return
         if not scan_lock.acquire(blocking=False):
             self.send_json({"error": "Er loopt al een scan."}, 409)
             return
         resolution = int(cfg.get("resolution", 300))
         try:
-            base = ensure_scanner(cfg)
+            base = ensure_scanner(cfg, int(body.get("dest")))
             if not base:
-                self.send_json({"error": "Er is nog geen printer gekozen. Kies er een via ‘Printer’ rechtsboven."}, 400)
+                self.send_json({"error": "Er is nog geen printer gekozen. Kies er een via Instellingen rechtsboven."}, 400)
                 return
-            pages = scan_images(base, source, body.get("color", "grijs"), resolution)
+            pages = scan_images(base, source, body.get("color", "grijs"), resolution,
+                                crop=body.get("area") == "bon")
         except ScanError as e:
             self.send_json({"error": str(e)}, 502)
             return
@@ -590,13 +748,16 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         # Datum van de bon (door de gebruiker ingevuld); anders vandaag.
-        bon_date = str(body.get("date") or "")
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", bon_date):
-            bon_date = datetime.now().strftime("%Y-%m-%d")
-        name = bon_date
-        label = safe_label(body.get("label"))
-        if label:
-            name += " " + label
+        try:
+            bon_date = datetime.strptime(str(body.get("date") or ""), "%Y-%m-%d")
+        except ValueError:
+            bon_date = datetime.now()
+        if date_format == "geen":
+            name = label
+        else:
+            name = bon_date.strftime(DATE_FORMATS.get(date_format, "%Y-%m-%d"))
+            if label:
+                name += " " + label
         out = unique_path(folder, name)
         jpegs_to_pdf(pages, out, resolution)
         last_scan["path"] = out
@@ -621,17 +782,28 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"files": [target], "folder": folder, "destination": dest["name"]})
 
     def api_add(self, body):
-        name = (body.get("name") or "").strip()
-        path = os.path.expanduser((body.get("path") or "").strip())
-        if not name or not path:
-            self.send_json({"error": "Geef een naam en een map op."}, 400)
-            return
-        if not os.path.isdir(path):
-            self.send_json({"error": "Die map bestaat niet."}, 400)
+        d, err = clean_destination(body)
+        if err:
+            self.send_json({"error": err}, 400)
             return
         with state_lock:
             cfg = load_config()
-            cfg["destinations"].append({"name": name[:60], "path": path})
+            cfg["destinations"].append(d)
+            save_config(cfg)
+        self.send_json({"destinations": cfg["destinations"]})
+
+    def api_update(self, body):
+        d, err = clean_destination(body)
+        if err:
+            self.send_json({"error": err}, 400)
+            return
+        with state_lock:
+            cfg = load_config()
+            try:
+                cfg["destinations"][int(body.get("index"))] = d
+            except (ValueError, IndexError, TypeError):
+                self.send_json({"error": "Onbekende map."}, 400)
+                return
             save_config(cfg)
         self.send_json({"destinations": cfg["destinations"]})
 
@@ -692,6 +864,18 @@ class Handler(BaseHTTPRequestHandler):
             cfg["scanner_name"] = (body.get("name") or urllib.parse.urlparse(url).hostname or "").strip()
             save_config(cfg)
         self.send_json({"scanner_url": cfg["scanner_url"], "scanner_name": cfg["scanner_name"]})
+
+
+    def api_settings(self, body):
+        fmt = body.get("date_format")
+        if fmt not in DATE_FORMATS:
+            self.send_json({"error": "Onbekende datumnotatie."}, 400)
+            return
+        with state_lock:
+            cfg = load_config()
+            cfg["date_format"] = fmt
+            save_config(cfg)
+        self.send_json({"date_format": fmt})
 
 
 def idle_watchdog(server):

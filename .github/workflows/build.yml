@@ -23,7 +23,7 @@ jobs:
         run: pip install pyinstaller==6.11.1
 
       - name: Exe bouwen
-        run: pyinstaller --onefile --noconsole --name "Bonnetjes scannen" --add-data "index.html;." server.py
+        run: pyinstaller --onefile --noconsole --name "Bonnetjes scannen" --icon icon.ico --add-data "index.html;." server.py
 
       - name: Exe bewaren als build-artefact
         uses: actions/upload-artifact@v4

@@ -14,8 +14,10 @@ Zet het bestand bijvoorbeeld in een eigen map en maak er een snelkoppeling van o
 
 ## Gebruik
 
-- **Printer**: rechtsboven zie je de gekozen printer. Klik erop om een andere printer te kiezen of het IP-adres zelf in te vullen. Staat er maar één printer op het netwerk, dan wordt die automatisch gekozen.
+- **Instellingen** (rechtsboven): kies de standaardprinter of vul het IP-adres zelf in, en kies hoe de datum standaard in de bestandsnaam komt: `2026-12-05`, `20261205` of `261205`. Staat er maar één printer op het netwerk, dan wordt die automatisch gekozen.
 - **Mappen**: voeg via **Map toevoegen** de mappen toe waar bonnetjes naartoe moeten. Klik een map aan of druk op het cijfer ervoor.
+- **Instellingen per map** (potloodje bij een map): geef een map een eigen printer en een eigen datumnotatie. Kies je **Geen datum**, dan vul je bij het scannen een titel in en wordt die de bestandsnaam, bijvoorbeeld `Albert Heijn.pdf`. Laat je het op **Standaard** staan, dan geldt wat bij **Instellingen** staat.
+- **Formaat**: met **Alleen de bon** krijg je een PDF van alleen het bonnetje, zonder witte A4 eromheen. Op de glasplaat maakt de printer daarvoor eerst een snelle voorscan om de bon te vinden. Bij de invoer bovenop stopt de printer zelf bij de onderkant van het papier. Met **Hele pagina** krijg je het volledige scanformaat.
 - **Scannen**: kies of het bonnetje op de glasplaat of in de invoer ligt, vul de datum van de bon en eventueel een omschrijving in en druk op **Scannen** (of Enter). Het bestand heet dan bijvoorbeeld `2026-12-05 Gamma.pdf`.
 - Verkeerde map gekozen? Kies na de scan **Toch naar een andere map…**.
 

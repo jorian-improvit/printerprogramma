@@ -4,252 +4,387 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bonnetjes scannen</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d5c4d'/%3E%3Cpath d='M10 7h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z' fill='%23fff'/%3E%3Cpath d='M13 12h6M13 15.5h6M13 19h4' stroke='%231d5c4d' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   :root {
-    --bg: #f6f5f2;
+    --bg: #f6f6f3;
     --surface: #ffffff;
-    --text: #1f1f1c;
-    --muted: #6b6a64;
-    --border: #e2e0da;
+    --surface-2: #fbfbf9;
+    --text: #1d1d1a;
+    --muted: #686760;
+    --border: #e3e2dc;
+    --border-strong: #cfcdc5;
     --accent: #1d5c4d;
+    --accent-hover: #174b3f;
     --accent-text: #ffffff;
-    --accent-soft: #e5efeb;
+    --accent-soft: #e6f0ec;
     --error: #a3302a;
-    --error-soft: #f8e7e5;
-    --ok: #1d5c4d;
+    --error-soft: #f9e9e7;
+    --ok: #2f8a62;
+    --warn: #c08a26;
+    --radius-sm: 6px;
     --radius: 8px;
-    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    --radius-lg: 12px;
+    --shadow: 0 1px 2px rgba(20, 20, 15, .05), 0 4px 16px rgba(20, 20, 15, .06);
+    --font: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    --header-h: 56px;
+    --sidebar-w: 340px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #1a1a18;
-      --surface: #23231f;
+      --bg: #181816;
+      --surface: #21211e;
+      --surface-2: #1d1d1b;
       --text: #ecebe6;
-      --muted: #a09f98;
-      --border: #3a3934;
+      --muted: #a3a29a;
+      --border: #34332f;
+      --border-strong: #4a4943;
       --accent: #5fb39c;
-      --accent-text: #10201b;
-      --accent-soft: #233a33;
+      --accent-hover: #74c2ad;
+      --accent-text: #0f1f1a;
+      --accent-soft: #22362f;
       --error: #f08a80;
-      --error-soft: #3d2422;
+      --error-soft: #3a2321;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
     }
   }
+
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
-    font: 16px/1.5 var(--font);
+    font: 15px/1.5 var(--font); -webkit-font-smoothing: antialiased;
   }
-  header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 20px 32px; border-bottom: 1px solid var(--border);
+  button, input, select { font: inherit; color: inherit; }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- Kopbalk */
+  .appbar {
+    height: var(--header-h); display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 5;
   }
-  h1 { font-size: 20px; font-weight: 600; margin: 0; }
-  .status { font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-  .dot.on { background: #3a9a6e; }
-  .dot.busy { background: #c8912b; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; white-space: nowrap; }
+  .brand svg { width: 28px; height: 28px; }
+  .appbar-actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .status-pill {
+    display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 42vw;
+    padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--surface-2); font-size: 13px; color: var(--muted); cursor: pointer;
+  }
+  .status-pill:hover { border-color: var(--border-strong); color: var(--text); }
+  .status-pill .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--ok); }
+  .dot.busy { background: var(--warn); }
   .dot.off { background: var(--error); }
-  .printer-btn {
-    font: inherit; font-size: 14px; color: var(--muted); background: none; cursor: pointer;
-    border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px;
-    display: flex; align-items: center; gap: 8px; max-width: 60vw;
-  }
-  .printer-btn:hover { border-color: var(--muted); color: var(--text); }
-  .printer-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .printer-btn span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  dialog {
-    border: 1px solid var(--border); border-radius: var(--radius); padding: 24px;
-    background: var(--bg); color: var(--text); width: min(520px, calc(100vw - 32px));
+  /* ---------- Knoppen */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 36px; padding: 0 14px; border-radius: var(--radius-sm); cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface); font-weight: 500; font-size: 14px;
+    transition: background-color .12s, border-color .12s;
   }
-  dialog::backdrop { background: rgba(0, 0, 0, .35); }
-  dialog h2 { margin-bottom: 4px; }
-  .printers { list-style: none; margin: 16px 0; padding: 0; border-top: 1px solid var(--border); }
-  .printers li { border-bottom: 1px solid var(--border); }
-  .printers label {
-    display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: center;
-    padding: 12px 8px; cursor: pointer; font-weight: 400;
-  }
-  .printers label:hover { background: var(--surface); }
-  .printers .addr { display: block; font-size: 13px; color: var(--muted); }
-  .printers .none { padding: 12px 8px; color: var(--muted); font-size: 15px; }
-  .dialog-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 24px; flex-wrap: wrap; }
-  .dialog-actions div { display: flex; gap: 8px; }
-  .form-error { color: var(--error); font-size: 14px; margin: 8px 0 0; min-height: 1.5em; }
-
-  main {
-    display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 48px;
-    max-width: 1280px; margin: 0 auto; padding: 32px;
-  }
-  h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
-  .hint { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
-
-  /* Bestemmingen */
-  .dests { list-style: none; margin: 0 0 16px; padding: 0; border-top: 1px solid var(--border); }
-  .dest {
-    display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 8px;
-    padding: 12px 8px; border-bottom: 1px solid var(--border); cursor: pointer;
-  }
-  .dest:hover { background: var(--surface); }
-  .dest.selected { background: var(--accent-soft); }
-  .dest .key {
-    font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums;
-    text-align: center;
-  }
-  .dest.selected .key { color: var(--accent); font-weight: 600; }
-  .dest .name { font-weight: 500; }
-  .dest .path { display: block; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
-  .dest .tools { display: flex; gap: 2px; opacity: 0; }
-  .dest:hover .tools, .dest:focus-within .tools { opacity: 1; }
+  .btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.ghost { border-color: transparent; background: none; color: var(--muted); }
+  .btn.ghost:hover { background: var(--bg); color: var(--text); }
+  .btn.lg { height: 44px; padding: 0 24px; font-size: 15px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn:focus-visible, .status-pill:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .icon-btn {
+    display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-sm);
     border: 0; background: none; color: var(--muted); cursor: pointer;
-    width: 28px; height: 28px; border-radius: 6px; font-size: 14px;
   }
-  .icon-btn:hover { background: var(--border); color: var(--text); }
-  .empty { padding: 16px 8px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .icon-btn:hover { background: var(--bg); color: var(--text); }
+  .icon-btn.danger:hover { color: var(--error); }
 
-  details { margin-top: 8px; }
-  summary { cursor: pointer; color: var(--accent); font-weight: 500; font-size: 15px; }
-  .add-form { display: grid; gap: 12px; margin-top: 16px; }
-  label { display: grid; gap: 4px; font-size: 14px; font-weight: 500; }
-  input[type=text], input[type=date] {
-    font: inherit; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px;
-    background: var(--surface); color: var(--text); width: 100%;
+  /* ---------- Indeling */
+  .layout { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: calc(100vh - var(--header-h)); }
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .sidebar-head { padding: 20px 20px 12px; }
+  .sidebar-head h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  .sidebar-head p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+  .sidebar-foot { padding: 12px 20px 20px; }
+  .content { padding: 32px 40px 48px; min-width: 0; }
+  .content-inner { max-width: 900px; margin: 0 auto; }
+
+  /* ---------- Mappen */
+  .dests { list-style: none; margin: 0; padding: 0 12px; flex: 1; overflow-y: auto; }
+  .dest {
+    display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px;
+    padding: 10px 8px; margin-bottom: 2px; border-radius: var(--radius); cursor: pointer;
+    position: relative;
   }
-  input[type=text]:focus, input[type=date]:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
-  .row { display: flex; gap: 8px; }
+  .dest:hover { background: var(--bg); }
+  .dest.selected { background: var(--accent-soft); }
+  .dest:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .key {
+    display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
+    background: var(--surface);
+  }
+  .dest.selected .key { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .dest .text { min-width: 0; }
+  .dest .name { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dest .path { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  .dest .tools { display: flex; gap: 0; opacity: 0; transition: opacity .12s; }
+  .dest:hover .tools, .dest:focus-within .tools { opacity: 1; }
+  .dest .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .tag { font-size: 11px; line-height: 18px; padding: 0 6px; border-radius: 4px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dest.selected .tag { background: var(--surface); }
+  select.input {
+    height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--surface); width: 100%; cursor: pointer;
+  }
+  select.input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .field-hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .fields.no-date { grid-template-columns: 1fr; }
+  .empty-side { margin: 8px 20px; padding: 16px; border-radius: var(--radius); background: var(--bg); color: var(--muted); font-size: 14px; }
 
-  /* Scannen */
-  .options { display: flex; gap: 32px; flex-wrap: wrap; margin-bottom: 24px; }
-  fieldset { border: 0; padding: 0; margin: 0; }
-  legend { font-size: 14px; font-weight: 500; margin-bottom: 8px; }
-  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  /* ---------- Scanpaneel */
+  .page-title { font-size: 22px; font-weight: 600; margin: 0 0 4px; letter-spacing: -.01em; }
+  .page-sub { color: var(--muted); margin: 0 0 24px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  .panel-body { padding: 24px; display: grid; gap: 24px; }
+  .options { display: flex; flex-wrap: wrap; gap: 24px 32px; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .field-label, legend { display: block; font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 6px; padding: 0; }
+  .seg { display: inline-flex; padding: 3px; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--border); }
   .seg input { position: absolute; opacity: 0; pointer-events: none; }
   .seg label {
-    display: block; padding: 6px 14px; font-weight: 400; cursor: pointer; font-size: 14px;
-    background: var(--surface); border-right: 1px solid var(--border);
+    padding: 5px 12px; border-radius: 5px; font-size: 14px; cursor: pointer; color: var(--muted); white-space: nowrap;
+    transition: background-color .12s, color .12s;
   }
-  .seg label:last-of-type { border-right: 0; }
-  .seg input:checked + label { background: var(--accent); color: var(--accent-text); }
-  .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .seg label:hover { color: var(--text); }
+  .seg input:checked + label { background: var(--surface); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+  .seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-  .btn {
-    font: inherit; font-weight: 500; padding: 8px 16px; border-radius: 6px; cursor: pointer;
-    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  .fields { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+  .field { display: grid; gap: 0; min-width: 0; }
+  input[type=text], input[type=date] {
+    height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--surface); width: 100%; transition: border-color .12s;
   }
-  .btn:hover { border-color: var(--muted); }
-  .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-  .btn.primary:hover { filter: brightness(1.08); }
-  .btn.big { padding: 12px 24px; font-size: 17px; }
-  .btn:disabled { opacity: .5; cursor: not-allowed; filter: none; }
-  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input[type=text]:hover, input[type=date]:hover { border-color: var(--border-strong); }
+  input[type=text]:focus, input[type=date]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  input[type=date] { color-scheme: light dark; }
 
-  .scanbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-  .target { color: var(--muted); font-size: 15px; }
-  .target strong { color: var(--text); font-weight: 600; }
+  .panel-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    padding: 16px 24px; border-top: 1px solid var(--border); background: var(--surface-2);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+  .destination-line { font-size: 14px; color: var(--muted); min-width: 0; }
+  .destination-line strong { color: var(--text); font-weight: 600; }
+  .destination-line .filename { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kbd { font-size: 12px; color: var(--muted); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin-left: 4px; background: var(--surface); }
 
-  .msg { margin-top: 24px; padding: 12px 16px; border-radius: var(--radius); font-size: 15px; display: none; }
-  .msg.error { display: block; background: var(--error-soft); color: var(--error); }
-  .msg.ok { display: block; background: var(--accent-soft); }
-  .msg .file { display: block; font-size: 13px; color: var(--muted); word-break: break-all; margin-top: 2px; }
-  .msg .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
-  .msg select { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  /* ---------- Laatste scan */
+  .result { margin-top: 32px; }
+  .result-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+  .result-head h2 { font-size: 16px; font-weight: 600; margin: 0; }
+  .result-meta { font-size: 13px; color: var(--muted); word-break: break-all; margin-top: 2px; }
+  .result-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .result-actions select {
+    height: 36px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+    background: var(--surface); font-size: 14px; cursor: pointer;
+  }
+  .preview { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
+  .preview iframe { width: 100%; height: 64vh; min-height: 420px; border: 0; display: block; background: #fff; }
+  .placeholder {
+    display: grid; place-items: center; text-align: center; gap: 4px; padding: 56px 24px;
+    border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); color: var(--muted);
+  }
+  .placeholder strong { color: var(--text); font-weight: 500; }
 
-  .preview { margin-top: 24px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: none; background: var(--surface); }
-  .preview iframe { width: 100%; height: 62vh; border: 0; display: block; }
+  .notice { display: none; align-items: flex-start; gap: 10px; padding: 12px 16px; border-radius: var(--radius); font-size: 14px; margin-top: 16px; }
+  .notice.error { display: flex; background: var(--error-soft); color: var(--error); }
+  .notice svg { margin-top: 2px; }
+  .badge-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 500; font-size: 14px; }
 
-  .spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; vertical-align: -3px; margin-right: 8px; animation: spin .8s linear infinite; }
+  .spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: spin .8s linear infinite; flex: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } * { transition: none !important; } }
 
-  @media (max-width: 860px) {
-    main { grid-template-columns: 1fr; gap: 32px; padding: 24px 16px; }
-    header { padding: 16px; }
+  /* ---------- Dialogen */
+  dialog {
+    border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 0; box-shadow: var(--shadow);
+    background: var(--surface); color: var(--text); width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
+  }
+  dialog::backdrop { background: rgba(15, 15, 12, .4); }
+  .dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); }
+  .dlg-head h2 { font-size: 17px; font-weight: 600; margin: 0; }
+  .dlg-body { padding: 8px 24px 24px; overflow-y: auto; }
+  .dlg-body h3 { font-size: 14px; font-weight: 600; margin: 20px 0 2px; }
+  .dlg-body .sub { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+  .dlg-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 24px; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+  .dlg-foot .right { display: flex; gap: 8px; margin-left: auto; }
+  .choice-list { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .choice-list label {
+    display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center;
+    padding: 10px 12px; cursor: pointer; border-top: 1px solid var(--border); font-size: 14px;
+  }
+  .choice-list label:first-child { border-top: 0; }
+  .choice-list label:hover { background: var(--surface-2); }
+  .choice-list input { accent-color: var(--accent); margin: 0; }
+  .choice-list .meta { display: block; font-size: 12px; color: var(--muted); }
+  .choice-list .example { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .choice-list .none { display: flex; gap: 10px; align-items: center; padding: 14px 12px; color: var(--muted); font-size: 14px; }
+  .stack { display: grid; gap: 14px; }
+  .row { display: flex; gap: 8px; }
+  .form-error { color: var(--error); font-size: 13px; margin: 10px 0 0; min-height: 1.4em; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
+    .dests { max-height: 280px; }
+    .content { padding: 24px 16px 40px; }
     .dest .tools { opacity: 1; }
+    .status-pill { max-width: 46vw; }
+  }
+  @media (max-width: 560px) {
+    .fields { grid-template-columns: 1fr; }
+    .appbar { padding: 0 16px; }
+    .brand span { display: none; }
   }
 </style>
 </head>
 <body>
-<header>
-  <h1>Bonnetjes scannen</h1>
-  <button class="printer-btn" id="printerBtn" aria-haspopup="dialog" title="Printer kiezen">
-    <span class="dot" id="dot"></span><span id="statusText">Printer zoeken…</span>
-  </button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+</svg>
+
+<header class="appbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--accent)"/><path d="M10 7h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z" fill="var(--surface)"/><path d="M13 12h6M13 15.5h6M13 19h4" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <span>Bonnetjes scannen</span>
+  </div>
+  <div class="appbar-actions">
+    <button class="status-pill" id="printerBtn" aria-haspopup="dialog" title="Printer kiezen">
+      <span class="dot" id="dot"></span><span class="label" id="statusText">Printer zoeken…</span>
+    </button>
+    <button class="btn ghost" id="settingsBtn" aria-haspopup="dialog">Instellingen</button>
+  </div>
 </header>
 
-<main>
-  <section aria-labelledby="h-dest">
-    <h2 id="h-dest">Waar moet het bonnetje heen?</h2>
-    <p class="hint">Klik een map aan of druk op het cijfer ervoor.</p>
+<div class="layout">
+  <aside class="sidebar" aria-labelledby="h-dest">
+    <div class="sidebar-head">
+      <h2 id="h-dest">Mappen</h2>
+      <p>Kies waar het bonnetje heen gaat. Sneltoets: 1–9.</p>
+    </div>
     <ul class="dests" id="dests" role="listbox" aria-labelledby="h-dest"></ul>
+    <div class="sidebar-foot">
+      <button class="btn" id="addBtn" style="width:100%"><svg class="i"><use href="#i-plus"/></svg>Map toevoegen</button>
+    </div>
+  </aside>
 
-    <details id="addBox">
-      <summary>Map toevoegen</summary>
-      <form class="add-form" id="addForm">
-        <label>Naam
-          <input type="text" id="addName" placeholder="Bijvoorbeeld: Zakelijk 2026" required>
-        </label>
-        <label>Map op deze computer
-          <span class="row">
-            <input type="text" id="addPath" placeholder="/Users/…/Bonnetjes" required>
-            <button type="button" class="btn" id="pick">Kiezen…</button>
-          </span>
-        </label>
-        <div><button type="submit" class="btn primary">Toevoegen</button></div>
-      </form>
-    </details>
-  </section>
+  <main class="content">
+    <div class="content-inner">
+      <h1 class="page-title">Nieuwe scan</h1>
+      <p class="page-sub">Leg het bonnetje op de glasplaat of in de invoer bovenop de printer.</p>
 
-  <section aria-labelledby="h-scan">
-    <h2 id="h-scan">Scannen</h2>
-    <div class="options">
-      <fieldset>
-        <legend>Bonnetje ligt</legend>
-        <div class="seg">
-          <input type="radio" name="source" id="src-glas" value="glas" checked><label for="src-glas">Op de glasplaat</label>
-          <input type="radio" name="source" id="src-invoer" value="invoer"><label for="src-invoer">In de invoer</label>
+      <section class="panel" aria-label="Scaninstellingen">
+        <div class="panel-body">
+          <div class="options">
+            <fieldset>
+              <legend>Bonnetje ligt</legend>
+              <div class="seg">
+                <input type="radio" name="source" id="src-glas" value="glas" checked><label for="src-glas">Op de glasplaat</label>
+                <input type="radio" name="source" id="src-invoer" value="invoer"><label for="src-invoer">In de invoer</label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Formaat</legend>
+              <div class="seg">
+                <input type="radio" name="area" id="a-bon" value="bon" checked><label for="a-bon">Alleen de bon</label>
+                <input type="radio" name="area" id="a-pagina" value="pagina"><label for="a-pagina">Hele pagina</label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Kleur</legend>
+              <div class="seg">
+                <input type="radio" name="color" id="c-grijs" value="grijs" checked><label for="c-grijs">Grijs</label>
+                <input type="radio" name="color" id="c-kleur" value="kleur"><label for="c-kleur">Kleur</label>
+              </div>
+            </fieldset>
+          </div>
+
+          <div class="fields">
+            <label class="field" id="dateField"><span class="field-label">Datum op de bon</span>
+              <input type="date" id="bonDate" required>
+            </label>
+            <label class="field"><span class="field-label" id="labelCaption">Omschrijving (optioneel)</span>
+              <input type="text" id="label" placeholder="Bijvoorbeeld: Gamma, tankbon" autocomplete="off">
+            </label>
+          </div>
         </div>
-      </fieldset>
-      <fieldset>
-        <legend>Kleur</legend>
-        <div class="seg">
-          <input type="radio" name="color" id="c-grijs" value="grijs" checked><label for="c-grijs">Grijs</label>
-          <input type="radio" name="color" id="c-kleur" value="kleur"><label for="c-kleur">Kleur</label>
+        <div class="panel-foot">
+          <div class="destination-line" id="target" aria-live="polite">Kies eerst een map.</div>
+          <button class="btn primary lg" id="scanBtn" disabled>Scannen</button>
         </div>
-      </fieldset>
+      </section>
+
+      <div class="notice" id="msg" role="alert"></div>
+
+      <section class="result" aria-labelledby="h-result">
+        <div class="result-head">
+          <div>
+            <h2 id="h-result">Laatste scan</h2>
+            <div class="result-meta" id="resultMeta"></div>
+          </div>
+          <div class="result-actions" id="resultActions"></div>
+        </div>
+        <div class="placeholder" id="placeholder">
+          <strong>Nog niets gescand</strong>
+          <span>Na het scannen zie je hier de PDF, en kun je hem nog naar een andere map verplaatsen.</span>
+        </div>
+        <div class="preview" id="preview" hidden><iframe id="pdf" title="Voorbeeld van de laatste scan"></iframe></div>
+      </section>
     </div>
+  </main>
+</div>
 
-    <div class="row" style="max-width:480px;margin-bottom:24px;gap:16px">
-      <label style="flex:0 0 auto">Datum op de bon
-        <input type="date" id="bonDate" required>
-      </label>
-      <label style="flex:1">Omschrijving (optioneel)
-        <input type="text" id="label" placeholder="Bijvoorbeeld: Gamma, tankbon">
-      </label>
-    </div>
-
-    <div class="scanbar">
-      <button class="btn primary big" id="scanBtn" disabled>Scannen</button>
-      <span class="target" id="target">Kies eerst een map.</span>
-    </div>
-
-    <div class="msg" id="msg" role="status"></div>
-    <div class="preview" id="preview"><iframe id="pdf" title="Voorbeeld van de laatste scan"></iframe></div>
-  </section>
-</main>
-
-<dialog id="printerDlg" aria-labelledby="h-printer">
+<!-- Instellingen -->
+<dialog id="printerDlg" aria-labelledby="h-settings">
   <form method="dialog" id="printerForm">
-    <h2 id="h-printer">Printer</h2>
-    <p class="hint">Printers op je netwerk die kunnen scannen.</p>
-    <ul class="printers" id="printerList"><li class="none">Zoeken…</li></ul>
-    <label>Of vul het IP-adres van de printer in
-      <input type="text" id="manualAddr" placeholder="Bijvoorbeeld: 192.168.1.40" autocomplete="off">
-    </label>
-    <p class="form-error" id="printerErr" role="alert"></p>
-    <div class="dialog-actions">
-      <button type="button" class="btn" id="rescan">Opnieuw zoeken</button>
-      <div>
+    <div class="dlg-head">
+      <h2 id="h-settings">Instellingen</h2>
+      <button type="button" class="icon-btn" id="printerClose" aria-label="Sluiten"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="dlg-body">
+      <h3>Standaardprinter</h3>
+      <p class="sub">Voor mappen zonder eigen printer. Een eigen printer kies je bij Map bewerken.</p>
+      <div class="choice-list" id="printerList"></div>
+      <div class="stack" style="margin-top:14px">
+        <label class="field"><span class="field-label">Of vul het IP-adres van de printer in</span>
+          <input type="text" id="manualAddr" placeholder="Bijvoorbeeld: 192.168.1.40" autocomplete="off">
+        </label>
+      </div>
+
+      <h3>Standaard datum in de bestandsnaam</h3>
+      <p class="sub">Voor mappen zonder eigen instelling.</p>
+      <div class="choice-list" role="radiogroup" aria-label="Datumnotatie" id="dateFormats">
+        <label><input type="radio" name="datefmt" value="jjjj-mm-dd"><span>jaar-maand-dag</span><span class="example" data-fmt="jjjj-mm-dd"></span></label>
+        <label><input type="radio" name="datefmt" value="jjjjmmdd"><span>jaarmaanddag</span><span class="example" data-fmt="jjjjmmdd"></span></label>
+        <label><input type="radio" name="datefmt" value="jjmmdd"><span>jaarmaanddag, kort jaartal</span><span class="example" data-fmt="jjmmdd"></span></label>
+      </div>
+      <p class="form-error" id="printerErr" role="alert"></p>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn ghost" id="rescan">Opnieuw zoeken</button>
+      <div class="right">
         <button type="button" class="btn" id="printerCancel">Annuleren</button>
         <button type="submit" class="btn primary" id="printerSave">Opslaan</button>
       </div>
@@ -257,14 +392,52 @@
   </form>
 </dialog>
 
+<!-- Map toevoegen -->
+<dialog id="addDlg" aria-labelledby="h-add">
+  <form method="dialog" id="addForm">
+    <div class="dlg-head">
+      <h2 id="h-add">Map toevoegen</h2>
+      <button type="button" class="icon-btn" id="addClose" aria-label="Sluiten"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="dlg-body stack" style="padding-top:20px">
+      <label class="field"><span class="field-label">Map op deze computer</span>
+        <span class="row">
+          <input type="text" id="addPath" placeholder="/Users/…/Bonnetjes" required>
+          <button type="button" class="btn" id="pick">Bladeren…</button>
+        </span>
+      </label>
+      <label class="field"><span class="field-label">Naam in de lijst</span>
+        <input type="text" id="addName" placeholder="Bijvoorbeeld: Zakelijk 2026" required>
+      </label>
+      <label class="field"><span class="field-label">Printer</span>
+        <select class="input" id="addPrinter"></select>
+      </label>
+      <label class="field"><span class="field-label">Datum in de bestandsnaam</span>
+        <select class="input" id="addDate"></select>
+        <span class="field-hint" id="addDateHint"></span>
+      </label>
+      <p class="form-error" id="addErr" role="alert"></p>
+    </div>
+    <div class="dlg-foot">
+      <div class="right">
+        <button type="button" class="btn" id="addCancel">Annuleren</button>
+        <button type="submit" class="btn primary" id="addSubmit">Toevoegen</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
 <script>
 const $ = s => document.querySelector(s);
+const icon = name => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 let destinations = [];
 let selected = null;
 let busy = false;
 let lastAdf = false;
 let platform = 'mac';
 let printer = { url: '', name: '' };
+let printerDefault = { url: '', name: '' };
+let dateFormat = 'jjjj-mm-dd';
 
 try { const s = localStorage.getItem('dest'); if (s !== null) selected = +s; } catch (e) {}
 
@@ -276,38 +449,74 @@ async function api(path, body) {
   return data;
 }
 
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function today() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+function formatDate(iso, fmt) {
+  const [y, m, d] = iso.split('-');
+  if (fmt === 'jjjjmmdd') return y + m + d;
+  if (fmt === 'jjmmdd') return y.slice(2) + m + d;
+  return `${y}-${m}-${d}`;
+}
+const DATE_LABELS = { 'jjjj-mm-dd': 'jaar-maand-dag', 'jjjjmmdd': 'jaarmaanddag', 'jjmmdd': 'jaarmaanddag, kort jaartal', 'geen': 'Geen datum' };
+function destFormat(d) { return (d && d.date_format) || dateFormat; }
+function safeLabel(t) { return t.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, ''); }
+function fileName() {
+  const label = safeLabel($('#label').value);
+  const fmt = destFormat(destinations[selected]);
+  if (fmt === 'geen') return label ? label + '.pdf' : 'Vul een titel in';
+  return formatDate($('#bonDate').value || today(), fmt) + (label ? ' ' + label : '') + '.pdf';
+}
 $('#bonDate').value = today();
 
-function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-
+// ---------- Mappen
 function render() {
   const ul = $('#dests');
   if (selected !== null && selected >= destinations.length) selected = null;
   if (!destinations.length) {
-    ul.innerHTML = '<li class="empty">Nog geen mappen. Voeg hieronder je eerste map toe.</li>';
-    $('#addBox').open = true;
+    ul.innerHTML = '<li class="empty-side">Nog geen mappen. Voeg de map toe waar je bonnetjes in wilt bewaren.</li>';
   } else {
     ul.innerHTML = destinations.map((d, i) => `
       <li class="dest${i === selected ? ' selected' : ''}" role="option" aria-selected="${i === selected}" tabindex="0" data-i="${i}">
         <span class="key">${i < 9 ? i + 1 : ''}</span>
-        <span><span class="name">${esc(d.name)}</span><span class="path" title="${esc(d.path)}"><bdi dir="ltr">${esc(d.path)}</bdi></span></span>
+        <span class="text"><span class="name">${esc(d.name)}</span><span class="path" title="${esc(d.path)}"><bdi dir="ltr">${esc(d.path)}</bdi></span>${tags(d)}</span>
         <span class="tools">
-          <button class="icon-btn" data-act="up" title="Omhoog" aria-label="${esc(d.name)} omhoog">↑</button>
-          <button class="icon-btn" data-act="open" title="Map openen" aria-label="Map ${esc(d.name)} openen">↗</button>
-          <button class="icon-btn" data-act="del" title="Verwijderen" aria-label="${esc(d.name)} verwijderen">✕</button>
+          <button class="icon-btn" data-act="edit" title="Map bewerken" aria-label="${esc(d.name)} bewerken">${icon('pencil')}</button>
+          ${i > 0 ? `<button class="icon-btn" data-act="up" title="Omhoog" aria-label="${esc(d.name)} omhoog">${icon('up')}</button>` : ''}
+          <button class="icon-btn" data-act="open" title="Map openen" aria-label="Map ${esc(d.name)} openen">${icon('folder')}</button>
+          <button class="icon-btn danger" data-act="del" title="Uit de lijst halen" aria-label="${esc(d.name)} uit de lijst halen">${icon('trash')}</button>
         </span>
       </li>`).join('');
   }
+  renderTarget();
+}
+
+function tags(d) {
+  const t = [];
+  if (d.printer_url) t.push(esc(d.printer_name || d.printer_url));
+  if (d.date_format === 'geen') t.push('Geen datum');
+  else if (d.date_format) t.push(formatDate(today(), d.date_format));
+  return t.length ? `<span class="tags">${t.map(x => `<span class="tag">${x}</span>`).join('')}</span>` : '';
+}
+
+function renderTarget() {
+  const noDate = destFormat(destinations[selected]) === 'geen';
+  $('#dateField').hidden = noDate;
+  document.querySelector('.fields').classList.toggle('no-date', noDate);
+  $('#labelCaption').textContent = noDate ? 'Titel (wordt de bestandsnaam)' : 'Omschrijving (optioneel)';
   const d = destinations[selected];
-  $('#target').innerHTML = d ? `Gaat naar <strong>${esc(d.name)}</strong>` : 'Kies eerst een map.';
+  $('#target').innerHTML = d
+    ? `Gaat naar <strong>${esc(d.name)}</strong><span class="filename">${esc(fileName())}</span>`
+    : (destinations.length ? 'Kies links een map.' : 'Voeg eerst een map toe.');
   $('#scanBtn').disabled = !d || busy;
 }
+$('#label').addEventListener('input', renderTarget);
+$('#bonDate').addEventListener('input', renderTarget);
 
 function select(i) {
   selected = i;
   try { localStorage.setItem('dest', i); } catch (e) {}
   render();
+  pollStatus();
 }
 
 $('#dests').addEventListener('click', async e => {
@@ -315,18 +524,18 @@ $('#dests').addEventListener('click', async e => {
   const i = +li.dataset.i;
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'del') {
-    if (!confirm(`"${destinations[i].name}" uit de lijst halen? De map zelf blijft bestaan.`)) return;
+    if (!confirm(`"${destinations[i].name}" uit de lijst halen? De map zelf en de bestanden erin blijven bestaan.`)) return;
     destinations = (await api('/api/destinations/delete', { index: i })).destinations;
     if (selected === i) selected = null; else if (selected > i) selected--;
     render(); return;
   }
   if (act === 'up') {
-    if (i === 0) return;
     destinations = (await api('/api/destinations/reorder', { index: i, delta: -1 })).destinations;
     if (selected === i) selected = i - 1; else if (selected === i - 1) selected = i;
     render(); return;
   }
   if (act === 'open') { api('/api/open', { path: destinations[i].path }); return; }
+  if (act === 'edit') { openFolderDialog(i); return; }
   select(i);
 });
 $('#dests').addEventListener('keydown', e => {
@@ -335,71 +544,140 @@ $('#dests').addEventListener('keydown', e => {
 });
 
 document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;
   if (e.target.matches('input, textarea, select')) {
     if (e.key === 'Enter' && (e.target.id === 'label' || e.target.id === 'bonDate')) { e.preventDefault(); scan(); }
     return;
   }
   if (/^[1-9]$/.test(e.key) && +e.key <= destinations.length) select(+e.key - 1);
-  if (e.key === 'Enter' && !e.target.closest('button, summary, .dest')) scan();
+  if (e.key === 'Enter' && !e.target.closest('button, .dest')) scan();
 });
 
+// ---------- Map toevoegen / bewerken
+let editIndex = null;
+async function fillPrinterSelect(current) {
+  const sel = $('#addPrinter');
+  const std = printerDefault.name ? `Standaardprinter (${printerDefault.name})` : 'Standaardprinter';
+  const opts = [`<option value="">${esc(std)}</option>`];
+  if (current && current.printer_url) opts.push(`<option value="${esc(current.printer_url)}" data-name="${esc(current.printer_name || '')}">${esc(current.printer_name || current.printer_url)}</option>`);
+  opts.push('<option disabled>Printers zoeken…</option>');
+  sel.innerHTML = opts.join('');
+  sel.value = (current && current.printer_url) || '';
+  let list = [];
+  try { list = (await api('/api/scanners', {})).scanners; } catch (e) {}
+  if (!$('#addDlg').open) return;
+  const keep = sel.value;
+  const seen = new Set([''].concat(current && current.printer_url ? [current.printer_url] : []));
+  sel.querySelector('option[disabled]').remove();
+  list.filter(p => !seen.has(p.url) && !(current && p.name === current.printer_name)).forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.url; o.dataset.name = p.name; o.textContent = p.name;
+    sel.appendChild(o);
+  });
+  sel.value = keep;
+}
+function fillDateSelect(current) {
+  const sel = $('#addDate');
+  const sample = today();
+  const std = `Standaard (${dateFormat === 'geen' ? 'geen datum' : formatDate(sample, dateFormat)})`;
+  sel.innerHTML = `<option value="">${esc(std)}</option>` + ['jjjj-mm-dd', 'jjjjmmdd', 'jjmmdd'].map(f =>
+    `<option value="${f}">${DATE_LABELS[f]} · ${formatDate(sample, f)}</option>`).join('') +
+    '<option value="geen">Geen datum, alleen de titel</option>';
+  sel.value = (current && current.date_format) || '';
+  dateHint();
+}
+function dateHint() {
+  $('#addDateHint').textContent = $('#addDate').value === 'geen'
+    ? 'Bij het scannen vul je een titel in; die wordt de bestandsnaam.' : '';
+}
+$('#addDate').addEventListener('change', dateHint);
+
+function openFolderDialog(i) {
+  editIndex = (i === undefined) ? null : i;
+  const d = editIndex === null ? null : destinations[editIndex];
+  $('#h-add').textContent = d ? 'Map bewerken' : 'Map toevoegen';
+  $('#addSubmit').textContent = d ? 'Opslaan' : 'Toevoegen';
+  $('#addErr').textContent = '';
+  $('#addName').value = d ? d.name : '';
+  $('#addPath').value = d ? d.path : '';
+  fillDateSelect(d);
+  $('#addDlg').showModal();
+  fillPrinterSelect(d);
+}
+$('#addBtn').addEventListener('click', () => openFolderDialog());
+$('#addClose').addEventListener('click', () => $('#addDlg').close());
+$('#addCancel').addEventListener('click', () => $('#addDlg').close());
 $('#pick').addEventListener('click', async () => {
-  const { path } = await api('/api/pick-folder', {});
-  if (path) {
-    $('#addPath').value = path;
-    if (!$('#addName').value) $('#addName').value = path.split(/[\\/]/).filter(Boolean).pop();
-  }
+  $('#pick').disabled = true;
+  try {
+    const { path } = await api('/api/pick-folder', {});
+    if (path) {
+      $('#addPath').value = path;
+      if (!$('#addName').value) $('#addName').value = path.split(/[\\/]/).filter(Boolean).pop();
+    }
+  } finally { $('#pick').disabled = false; }
 });
-
 $('#addForm').addEventListener('submit', async e => {
   e.preventDefault();
+  const opt = $('#addPrinter').selectedOptions[0];
+  const body = {
+    name: $('#addName').value, path: $('#addPath').value,
+    printer_url: $('#addPrinter').value, printer_name: opt ? (opt.dataset.name || '') : '',
+    date_format: $('#addDate').value,
+  };
   try {
-    destinations = (await api('/api/destinations/add', { name: $('#addName').value, path: $('#addPath').value })).destinations;
-    $('#addName').value = ''; $('#addPath').value = '';
-    $('#addBox').open = false;
-    select(destinations.length - 1);
-  } catch (err) { alert(err.message); }
+    if (editIndex === null) {
+      destinations = (await api('/api/destinations/add', body)).destinations;
+      $('#addDlg').close();
+      select(destinations.length - 1);
+    } else {
+      destinations = (await api('/api/destinations/update', Object.assign({ index: editIndex }, body))).destinations;
+      $('#addDlg').close();
+      render(); pollStatus();
+    }
+  } catch (err) { $('#addErr').textContent = err.message; }
 });
 
+// ---------- Scannen
 function showResult(res, moved) {
-  const m = $('#msg');
-  m.className = 'msg ok';
+  $('#msg').className = 'notice';
+  const pages = res.pages > 1 ? ` · ${res.pages} pagina's` : '';
+  $('#resultMeta').innerHTML = `<span class="badge-ok">${icon('check')}${moved ? 'Verplaatst naar' : 'Opgeslagen in'} ${esc(res.destination)}</span>${pages}<br>${res.files.map(esc).join('<br>')}`;
   const others = destinations.map((d, i) => `<option value="${i}">${esc(d.name)}</option>`).join('');
-  const pages = res.pages > 1 ? ` (${res.pages} pagina's)` : '';
-  m.innerHTML = `
-    ${moved ? 'Verplaatst naar' : 'Opgeslagen in'} <strong>${esc(res.destination)}</strong>${pages}
-    <span class="file">${res.files.map(esc).join('<br>')}</span>
-    <div class="actions">
-      <button class="btn" id="reveal">${platform === 'windows' ? 'Toon in Verkenner' : 'Toon in Finder'}</button>
-      <select id="moveSel" aria-label="Andere map kiezen"><option value="">Toch naar een andere map…</option>${others}</select>
-    </div>`;
+  $('#resultActions').innerHTML = `
+    <select id="moveSel" aria-label="Naar een andere map verplaatsen"><option value="">Verplaatsen naar…</option>${others}</select>
+    <button class="btn" id="reveal">${icon('folder')}${platform === 'windows' ? 'Toon in Verkenner' : 'Toon in Finder'}</button>`;
   $('#reveal').onclick = () => api('/api/open', { path: res.files[0] });
   $('#moveSel').onchange = async ev => {
     if (ev.target.value === '') return;
     try { showResult(await api('/api/move', { dest: +ev.target.value }), true); }
     catch (err) { showError(err.message); }
   };
-  $('#preview').style.display = 'block';
+  $('#placeholder').hidden = true;
+  $('#preview').hidden = false;
   $('#pdf').src = '/api/last.pdf?t=' + Date.now();
 }
 
 function showError(text) {
   const m = $('#msg');
-  m.className = 'msg error';
-  m.textContent = text;
+  m.className = 'notice error';
+  m.innerHTML = icon('alert') + `<span>${esc(text)}</span>`;
 }
 
 async function scan() {
   if (busy || selected === null || !destinations[selected]) return;
-  busy = true; render();
+  busy = true; renderTarget();
   const btn = $('#scanBtn');
-  btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Bezig met scannen…';
-  $('#msg').className = 'msg';
+  const cropping = document.querySelector('input[name=area]:checked').value === 'bon'
+    && document.querySelector('input[name=source]:checked').value === 'glas';
+  btn.innerHTML = `<span class="spinner" aria-hidden="true"></span>${cropping ? 'Bon zoeken…' : 'Scannen…'}`;
+  $('#msg').className = 'notice';
   try {
     const res = await api('/api/scan', {
       dest: selected,
       source: document.querySelector('input[name=source]:checked').value,
       color: document.querySelector('input[name=color]:checked').value,
+      area: document.querySelector('input[name=area]:checked').value,
       label: $('#label').value,
       date: $('#bonDate').value,
     });
@@ -409,18 +687,17 @@ async function scan() {
   } catch (err) {
     showError(err.message);
   } finally {
-    busy = false; btn.textContent = 'Scannen'; render();
+    busy = false; btn.textContent = 'Scannen'; renderTarget();
   }
 }
 $('#scanBtn').addEventListener('click', scan);
 
+// ---------- Printerstatus
 async function pollStatus() {
   try {
-    const s = await api('/api/status');
-    const dot = $('#dot');
-    printer = { url: s.url, name: s.name };
+    const s = await api('/api/status' + (selected !== null ? `?dest=${selected}` : ''));
     const name = s.name || 'Printer';
-    const t = $('#statusText');
+    const dot = $('#dot'), t = $('#statusText');
     if (s.state === 'NotConfigured') { dot.className = 'dot off'; t.textContent = 'Kies een printer'; }
     else if (!s.online) { dot.className = 'dot off'; t.textContent = `${name} · niet bereikbaar`; }
     else if (s.state !== 'Idle') { dot.className = 'dot busy'; t.textContent = `${name} · bezig`; }
@@ -432,32 +709,41 @@ async function pollStatus() {
   } catch (e) {}
 }
 
-// --- Printer kiezen
+// ---------- Instellingen
 let found = [];
 async function findPrinters() {
   const list = $('#printerList');
-  list.innerHTML = '<li class="none"><span class="spinner" aria-hidden="true"></span>Zoeken op het netwerk…</li>';
+  list.innerHTML = '<div class="none"><span class="spinner" aria-hidden="true"></span>Zoeken op het netwerk…</div>';
   $('#rescan').disabled = true;
   try { found = (await api('/api/scanners', {})).scanners; } catch (e) { found = []; }
   $('#rescan').disabled = false;
   if (!found.length) {
-    list.innerHTML = '<li class="none">Geen printers gevonden. Staat de printer aan en zit hij op hetzelfde netwerk? Je kunt ook hieronder het IP-adres invullen.</li>';
+    list.innerHTML = '<div class="none">Geen printers gevonden. Staat de printer aan en zit hij op hetzelfde netwerk? Je kunt ook hieronder het IP-adres invullen.</div>';
     return;
   }
   list.innerHTML = found.map((p, i) => `
-    <li><label><input type="radio" name="printer" value="${i}" ${p.name === printer.name ? 'checked' : ''}>
-      <span>${esc(p.name)}<span class="addr">${esc(p.url.replace(/^https?:\/\//, ''))}</span></span></label></li>`).join('');
-  if (found.length === 1 && !printer.name) list.querySelector('input').checked = true;
+    <label><input type="radio" name="printer" value="${i}" ${p.url === printerDefault.url || p.name === printerDefault.name ? 'checked' : ''}>
+      <span>${esc(p.name)}<span class="meta">${esc(p.url.replace(/^https?:\/\//, ''))}</span></span><span></span></label>`).join('');
+  if (found.length === 1 && !printerDefault.url) list.querySelector('input').checked = true;
 }
 
-$('#printerBtn').addEventListener('click', () => {
+function openSettings() {
   $('#printerErr').textContent = '';
   $('#manualAddr').value = '';
+  const sample = $('#bonDate').value || today();
+  document.querySelectorAll('#dateFormats .example').forEach(el => {
+    el.textContent = formatDate(sample, el.dataset.fmt) + '.pdf';
+  });
+  const r = document.querySelector(`input[name=datefmt][value="${dateFormat}"]`);
+  if (r) r.checked = true;
   $('#printerDlg').showModal();
   findPrinters();
-});
+}
+$('#printerBtn').addEventListener('click', openSettings);
+$('#settingsBtn').addEventListener('click', openSettings);
 $('#rescan').addEventListener('click', findPrinters);
 $('#printerCancel').addEventListener('click', () => $('#printerDlg').close());
+$('#printerClose').addEventListener('click', () => $('#printerDlg').close());
 $('#manualAddr').addEventListener('input', () => {
   if ($('#manualAddr').value) document.querySelectorAll('input[name=printer]').forEach(r => r.checked = false);
 });
@@ -467,14 +753,18 @@ $('#printerForm').addEventListener('submit', async e => {
   e.preventDefault();
   const manual = $('#manualAddr').value.trim();
   const chosen = document.querySelector('input[name=printer]:checked');
-  let body;
+  let body = null;
   if (manual) body = { url: manual };
-  else if (chosen) body = found[+chosen.value];
-  else { $('#printerErr').textContent = 'Kies een printer of vul een IP-adres in.'; return; }
+  else if (chosen && found[+chosen.value].url !== printerDefault.url) body = found[+chosen.value];
+  else if (!chosen && !printerDefault.url) { $('#printerErr').textContent = 'Kies een printer of vul een IP-adres in.'; return; }
+  const fmt = document.querySelector('input[name=datefmt]:checked')?.value || dateFormat;
   $('#printerSave').disabled = true;
   try {
-    await api('/api/scanner', body);
+    if (body) printerDefault = { url: (await api('/api/scanner', body)).scanner_url, name: body.name || '' };
+    printerDefault = await loadDefault();
+    if (fmt !== dateFormat) dateFormat = (await api('/api/settings', { date_format: fmt })).date_format;
     $('#printerDlg').close();
+    render();
     pollStatus();
   } catch (err) {
     $('#printerErr').textContent = err.message;
@@ -483,11 +773,26 @@ $('#printerForm').addEventListener('submit', async e => {
   }
 });
 
+async function loadDefault() {
+  const st = await api('/api/state');
+  return { url: st.scanner_url, name: st.scanner_name };
+}
+
+// ---------- Start
 (async () => {
   const st = await api('/api/state');
   destinations = st.destinations;
   platform = st.platform || 'mac';
+  dateFormat = st.date_format || 'jjjj-mm-dd';
+  printerDefault = { url: st.scanner_url, name: st.scanner_name };
   if (platform === 'windows') $('#addPath').placeholder = 'C:\\Users\\…\\Bonnetjes';
+  try {
+    const a = localStorage.getItem('area');
+    if (a) document.querySelector(`input[name=area][value="${a}"]`).checked = true;
+  } catch (e) {}
+  document.querySelectorAll('input[name=area]').forEach(r => r.addEventListener('change', () => {
+    try { localStorage.setItem('area', r.value); } catch (e) {}
+  }));
   render();
   pollStatus();
   setInterval(pollStatus, 5000);
