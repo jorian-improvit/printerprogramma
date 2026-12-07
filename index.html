@@ -715,8 +715,10 @@ async function findPrinters() {
   const list = $('#printerList');
   list.innerHTML = '<div class="none"><span class="spinner" aria-hidden="true"></span>Zoeken op het netwerk…</div>';
   $('#rescan').disabled = true;
-  try { found = (await api('/api/scanners', {})).scanners; } catch (e) { found = []; }
+  let problem = '';
+  try { found = (await api('/api/scanners', {})).scanners; } catch (e) { found = []; problem = e.message; }
   $('#rescan').disabled = false;
+  if (problem) { list.innerHTML = `<div class="none">${esc(problem)}</div>`; return; }
   if (!found.length) {
     list.innerHTML = '<div class="none">Geen printers gevonden. Staat de printer aan en zit hij op hetzelfde netwerk? Je kunt ook hieronder het IP-adres invullen.</div>';
     return;

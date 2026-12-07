@@ -582,9 +582,20 @@ def is_inside_destination(cfg, path):
     return False
 
 
+app_window = {"w": None}  # het programmavenster, als de app in een eigen venster draait
+
+
 def pick_folder():
     """Opent het standaard map-kiesvenster van het besturingssysteem."""
     with dialog_lock:
+        win = app_window["w"]
+        if win is not None:
+            import webview
+            result = win.create_file_dialog(webview.FOLDER_DIALOG)
+            if not result:
+                return ""
+            path = result[0] if isinstance(result, (list, tuple)) else result
+            return os.path.normpath(path)
         if IS_MAC:
             r = subprocess.run(
                 ["osascript", "-e", "activate",
@@ -845,7 +856,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"ok": True})
 
     def api_scanners(self, body):
-        self.send_json({"scanners": discover_scanners()})
+        try:
+            self.send_json({"scanners": discover_scanners()})
+        except OSError as e:
+            if IS_MAC and e.errno in (65, 1):
+                msg = ("macOS blokkeert het lokale netwerk voor deze app. Zet in Systeeminstellingen > "
+                       "Privacy en beveiliging > Lokaal netwerk de schakelaar bij Python aan.")
+            else:
+                msg = f"Zoeken op het netwerk lukt niet ({e.strerror or e})."
+            self.send_json({"error": msg}, 502)
 
     def api_set_scanner(self, body):
         url = (body.get("url") or "").strip().rstrip("/")
@@ -878,12 +897,37 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"date_format": fmt})
 
 
-def idle_watchdog(server):
-    while True:
+stop_event = threading.Event()
+
+
+def idle_watchdog():
+    while not stop_event.is_set():
         time.sleep(15)
         if time.time() - last_seen["t"] > IDLE_EXIT_SECONDS and not scan_lock.locked():
-            server.shutdown()
-            return
+            stop_event.set()
+
+
+def open_window(url):
+    """Opent de app in een eigen programmavenster (WebView2 op Windows, WebKit op de Mac).
+    Geeft False terug als dat niet kan; dan valt het programma terug op de browser."""
+    if "--browser" in sys.argv:
+        return False
+    try:
+        import webview
+    except Exception:
+        return False
+    window = webview.create_window(APP_NAME, url, width=1280, height=840, min_size=(860, 600),
+                                   background_color="#f6f6f3", text_select=True)
+    app_window["w"] = window
+    storage = os.path.join(data_dir(), "venster")
+    os.makedirs(storage, exist_ok=True)
+    try:
+        # Niet privé: zo onthoudt het venster de gekozen map en het formaat.
+        webview.start(private_mode=False, storage_path=storage)
+    except Exception:
+        app_window["w"] = None
+        return False
+    return True
 
 
 def main():
@@ -892,17 +936,29 @@ def main():
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError:
-        webbrowser.open(url)  # draait al: alleen de pagina openen
+        # Draait al: nog een venster (of tabblad) op dezelfde app openen.
+        if not open_window(url):
+            webbrowser.open(url)
         return
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    log(f"{APP_NAME} draait op {url}")
+
+    if "--no-browser" not in sys.argv and open_window(url):
+        # Venster gesloten: programma stoppen.
+        server.shutdown()
+        return
+
+    # Terugval zonder eigen venster: in de browser openen en vanzelf stoppen als de pagina dicht is.
     if "--no-browser" not in sys.argv:
-        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+        webbrowser.open(url)
     if "--keep-running" not in sys.argv:
-        threading.Thread(target=idle_watchdog, args=(server,), daemon=True).start()
-    log(f"{APP_NAME} draait op {url}  (Ctrl+C om te stoppen)")
+        threading.Thread(target=idle_watchdog, daemon=True).start()
     try:
-        server.serve_forever()
+        while not stop_event.wait(1):
+            pass
     except KeyboardInterrupt:
         pass
+    server.shutdown()
 
 
 if __name__ == "__main__":

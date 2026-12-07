@@ -8,7 +8,7 @@ Het programma praat via het netwerk met de printer (eSCL/AirScan), dus je hebt g
 
 1. Ga naar [Releases](../../releases/latest) en download **Bonnetjes scannen.exe**.
 2. Dubbelklik het bestand. De eerste keer kan Windows waarschuwen dat de app onbekend is (het programma is niet ondertekend). Klik dan op **Meer informatie** en daarna **Toch uitvoeren**.
-3. De pagina opent in je browser. Laat Windows Firewall het programma toe op een privénetwerk als daarom gevraagd wordt, anders kan het de printer niet vinden.
+3. Het programma opent in een eigen venster. Laat Windows Firewall het programma toe op een privénetwerk als daarom gevraagd wordt, anders kan het de printer niet vinden.
 
 Zet het bestand bijvoorbeeld in een eigen map en maak er een snelkoppeling van op je bureaublad of in het startmenu.
 
@@ -21,7 +21,7 @@ Zet het bestand bijvoorbeeld in een eigen map en maak er een snelkoppeling van o
 - **Scannen**: kies of het bonnetje op de glasplaat of in de invoer ligt, vul de datum van de bon en eventueel een omschrijving in en druk op **Scannen** (of Enter). Het bestand heet dan bijvoorbeeld `2026-12-05 Gamma.pdf`.
 - Verkeerde map gekozen? Kies na de scan **Toch naar een andere map…**.
 
-Het programma stopt vanzelf een paar minuten nadat je de pagina hebt gesloten. Je instellingen staan in `%APPDATA%\Bonnetjes scannen\config.json`.
+Sluit je het venster, dan stopt het programma. Het venster gebruikt het browseronderdeel dat in Windows 10 en 11 zit (WebView2). Ontbreekt dat, dan opent het programma in je browser en stopt het een paar minuten nadat je die pagina sluit. Je instellingen staan in `%APPDATA%\Bonnetjes scannen\config.json`.
 
 ## Zelf draaien (Mac of Windows met Python)
 
@@ -29,7 +29,7 @@ Het programma stopt vanzelf een paar minuten nadat je de pagina hebt gesloten. J
 python3 server.py
 ```
 
-Alleen de Python-standaardbibliotheek is nodig (Python 3.8 of nieuwer).
+Alleen de Python-standaardbibliotheek is nodig (Python 3.8 of nieuwer). Met `pip install pywebview` opent het in een eigen venster in plaats van in de browser.
 
 ## Een nieuwe versie uitbrengen
 

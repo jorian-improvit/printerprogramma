@@ -19,8 +19,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: PyInstaller installeren
-        run: pip install pyinstaller==6.11.1
+      - name: PyInstaller en pywebview installeren
+        run: pip install pyinstaller==6.11.1 pywebview==5.3.2
+
+      - name: Controleren dat het venster-onderdeel laadt
+        run: python -c "import webview, clr; from webview.platforms import winforms; print('pywebview + WinForms ok')"
 
       - name: Exe bouwen
         run: pyinstaller --onefile --noconsole --name "Bonnetjes scannen" --icon icon.ico --add-data "index.html;." server.py
