@@ -1,4 +1,4 @@
-name: Windows-app bouwen
+name: Apps bouwen
 
 on:
   push:
@@ -40,3 +40,44 @@ jobs:
         with:
           files: dist/Bonnetjes scannen.exe
           generate_release_notes: true
+
+  mac:
+    runs-on: macos-latest  # Apple Silicon (M1 en nieuwer)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: PyInstaller, pywebview en Pillow installeren
+        run: pip install pyinstaller==6.11.1 pywebview==5.3.2 pillow==11.0.0
+
+      - name: Controleren dat het venster-onderdeel laadt
+        run: python -c "import webview; from webview.platforms import cocoa; print('pywebview + Cocoa ok')"
+
+      - name: App bouwen
+        run: |
+          pyinstaller --windowed --noconfirm --name "Bonnetjes scannen" --icon icon.ico \
+            --osx-bundle-identifier nl.bonnetjes-scannen.app --add-data "index.html:." server.py
+          PLIST="dist/Bonnetjes scannen.app/Contents/Info.plist"
+          # Uitleg bij de vraag van macOS om het lokale netwerk te gebruiken (printer zoeken en scannen)
+          /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Bonnetjes scannen zoekt je printer op het netwerk en haalt daar de scans op.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSBonjourServices array" -c "Add :NSBonjourServices:0 string _uscan._tcp" -c "Add :NSBonjourServices:1 string _uscans._tcp" "$PLIST"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${GITHUB_REF_NAME#v}" "$PLIST"; fi
+          # Na het aanpassen opnieuw (ad-hoc) ondertekenen, anders start de app niet op Apple Silicon
+          codesign --force --deep --sign - "dist/Bonnetjes scannen.app"
+          codesign --verify --deep --strict "dist/Bonnetjes scannen.app"
+          ditto -c -k --keepParent "dist/Bonnetjes scannen.app" "dist/Bonnetjes-scannen-mac.zip"
+
+      - name: App bewaren als build-artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bonnetjes-scannen-mac
+          path: dist/Bonnetjes-scannen-mac.zip
+
+      - name: Release aanvullen (alleen bij een versietag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Bonnetjes-scannen-mac.zip
