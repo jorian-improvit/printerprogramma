@@ -1,0 +1,39 @@
+name: Windows-app bouwen
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: PyInstaller installeren
+        run: pip install pyinstaller==6.11.1
+
+      - name: Exe bouwen
+        run: pyinstaller --onefile --noconsole --name "Bonnetjes scannen" --add-data "index.html;." server.py
+
+      - name: Exe bewaren als build-artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bonnetjes-scannen-windows
+          path: dist/Bonnetjes scannen.exe
+
+      - name: Release maken (alleen bij een versietag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Bonnetjes scannen.exe
+          generate_release_notes: true

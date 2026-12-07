@@ -1,0 +1,7 @@
+config.json
+config.json.tmp
+server.log
+__pycache__/
+build/
+dist/
+*.spec

@@ -1,0 +1,38 @@
+# Bonnetjes scannen
+
+Een klein programma om bonnetjes te scannen op een HP-printer en ze meteen in de goede map te zetten. Je kiest eerst de map, drukt op **Scannen**, en de scan komt als PDF in die map terecht.
+
+Het programma praat via het netwerk met de printer (eSCL/AirScan), dus je hebt geen HP-software nodig. Het werkt met de meeste HP-printers die via wifi of netwerk kunnen scannen, en ook met veel printers van andere merken.
+
+## Downloaden voor Windows
+
+1. Ga naar [Releases](../../releases/latest) en download **Bonnetjes scannen.exe**.
+2. Dubbelklik het bestand. De eerste keer kan Windows waarschuwen dat de app onbekend is (het programma is niet ondertekend). Klik dan op **Meer informatie** en daarna **Toch uitvoeren**.
+3. De pagina opent in je browser. Laat Windows Firewall het programma toe op een privénetwerk als daarom gevraagd wordt, anders kan het de printer niet vinden.
+
+Zet het bestand bijvoorbeeld in een eigen map en maak er een snelkoppeling van op je bureaublad of in het startmenu.
+
+## Gebruik
+
+- **Printer**: rechtsboven zie je de gekozen printer. Klik erop om een andere printer te kiezen of het IP-adres zelf in te vullen. Staat er maar één printer op het netwerk, dan wordt die automatisch gekozen.
+- **Mappen**: voeg via **Map toevoegen** de mappen toe waar bonnetjes naartoe moeten. Klik een map aan of druk op het cijfer ervoor.
+- **Scannen**: kies of het bonnetje op de glasplaat of in de invoer ligt, vul de datum van de bon en eventueel een omschrijving in en druk op **Scannen** (of Enter). Het bestand heet dan bijvoorbeeld `2026-12-05 Gamma.pdf`.
+- Verkeerde map gekozen? Kies na de scan **Toch naar een andere map…**.
+
+Het programma stopt vanzelf een paar minuten nadat je de pagina hebt gesloten. Je instellingen staan in `%APPDATA%\Bonnetjes scannen\config.json`.
+
+## Zelf draaien (Mac of Windows met Python)
+
+```bash
+python3 server.py
+```
+
+Alleen de Python-standaardbibliotheek is nodig (Python 3.8 of nieuwer).
+
+## Een nieuwe versie uitbrengen
+
+Bij elke push naar `main` bouwt GitHub Actions de Windows-exe. Die staat dan als artefact bij de workflow-run. Een release met downloadbare exe maak je met een versietag:
+
+```bash
+git tag v1.1.0 && git push origin v1.1.0
+```
